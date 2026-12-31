@@ -1,10 +1,13 @@
 import { makerOf } from '../src/core/models.js';
 
 /** Sends each agent's work to whatever runs their model. */
+// Kimi lets its members use their plan through Claude Code, which is what runs Claude.
+const THROUGH_CLAUDE = new Set(['claude', 'kimi-plan']);
+
 export class Drivers {
   constructor({ claude, models }) { Object.assign(this, { claude, models }); }
 
-  #for(agent) { return makerOf(agent.model) === 'claude' ? this.claude : this.models; }
+  #for(agent) { return THROUGH_CLAUDE.has(makerOf(agent.model)) ? this.claude : this.models; }
 
   attach(office) { this.claude.attach(office); this.models.attach(office); }
   send(agent, ...rest) { return this.#for(agent).send(agent, ...rest); }

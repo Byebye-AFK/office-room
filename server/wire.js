@@ -52,6 +52,15 @@ export const responses = {
   },
 };
 
+// On a ChatGPT plan, tools have to come in a named group.
+export const planResponses = {
+  ...responses,
+  body: (request) => {
+    const { tools, ...rest } = responses.body(request);
+    return { ...rest, tools: [{ type: 'namespace', name: 'office', description: 'Everything you can do in this office.', tools }] };
+  },
+};
+
 // Kimi, LM Studio and most other servers.
 export const chat = {
   path: '/chat/completions',
@@ -143,6 +152,8 @@ export class ModelError extends Error {
   }
 }
 
+const AGENT = 'agent-office/0.1.0'; // always the truth: some services only allow agents they know
+
 /**
  * Sends one request and hands over each JSON message as it streams in.
  * Node's own fetch gives up after five silent minutes, which a slow local
@@ -154,7 +165,7 @@ export function post(url, { key, body, signal, onMessage, method = 'POST', quiet
     const payload = body ? JSON.stringify(body) : '';
     const req = (target.protocol === 'https:' ? httpsRequest : httpRequest)(target, {
       method, signal,
-      headers: { ...(payload ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(payload) } : {}), ...(key ? { authorization: `Bearer ${key}` } : {}) },
+      headers: { 'user-agent': AGENT, ...(payload ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(payload) } : {}), ...(key ? { authorization: `Bearer ${key}` } : {}) },
     }, (res) => {
       res.setEncoding('utf8');
       const ok = res.statusCode >= 200 && res.statusCode < 300;
@@ -169,13 +180,13 @@ export function post(url, { key, body, signal, onMessage, method = 'POST', quiet
         if (!ok || !onMessage) return;
         const lines = rest.split('\n');
         rest = lines.pop();
-        try { lines.forEach(line); } catch (error) { req.destroy(error); }
+        try { lines.forEach(line); } catch (error) { onMessage = () => {}; rest = ''; fail(error instanceof SyntaxError ? new ModelError('The server sent something unreadable.') : error); req.destroy(); } // not destroy(error): with the answer already in, nobody would catch it
       });
       res.on('error', fail);
       res.on('end', () => {
         if (!ok) {
           let error = {};
-          try { error = JSON.parse(rest).error ?? {}; } catch { /* not JSON */ }
+          try { const said = JSON.parse(rest); error = said.error ?? (typeof said.detail === 'string' ? said.detail : {}); } catch { /* not JSON */ }
           if (typeof error === 'string') error = { message: error };
           fail(new ModelError(error.message ?? `The server answered ${res.statusCode}.`, { status: res.statusCode, code: error.code ?? error.type, retryAfter: Number(res.headers['retry-after']) || 0 }));
           return;

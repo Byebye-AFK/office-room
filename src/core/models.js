@@ -1,9 +1,13 @@
 // Who can sit at a desk. Prices are US dollars per million tokens, from the
 // makers' own pages on 31 December 2026; update them here when they change:
 // developers.openai.com/api/docs/pricing and platform.kimi.ai/docs/pricing/chat
+// OpenAI and Kimi can each be paid in two ways. They are kept apart, down to the
+// model ids, so that nobody moves from a plan to a paid key without being told.
 export const MAKERS = {
   claude: { name: 'Claude', note: 'Uses your Claude sign-in' },
+  'openai-plan': { name: 'ChatGPT plan', company: 'openai', plan: true, usageUrl: 'https://chatgpt.com/settings/usage' },
   openai: { name: 'OpenAI', keyUrl: 'https://platform.openai.com/api-keys', note: 'Billed to your OpenAI account' },
+  'kimi-plan': { name: 'Kimi membership', company: 'kimi', plan: true, keyUrl: 'https://www.kimi.ai/code/console', usageUrl: 'https://www.kimi.ai/code/console' },
   kimi: { name: 'Kimi', keyUrl: 'https://platform.kimi.ai/console/api-keys', note: 'Billed to your Kimi account' },
   local: { name: 'This computer', note: 'Free and private, runs on your own machine' },
 };
@@ -12,7 +16,7 @@ const EVERY_EFFORT = { low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh
 // Past this many tokens in one request, OpenAI charges more for all of it.
 const LONG = { over: 272_000, input: 2, output: 1.5 };
 
-export const MODELS = [
+const MODEL_LIST = [
   { id: 'sonnet', maker: 'claude', name: 'Sonnet', about: 'Good all-rounder for most jobs' },
   { id: 'opus', maker: 'claude', name: 'Opus', about: 'For hard or unclear jobs. Uses your plan faster' },
   { id: 'haiku', maker: 'claude', name: 'Haiku', about: 'Quick and light, for small jobs' },
@@ -23,6 +27,15 @@ export const MODELS = [
   { id: 'kimi/kimi-k3.1-pro', maker: 'kimi', name: 'Kimi K3.1 Pro', about: 'The most capable Kimi, strong at code', price: { input: 2, output: 10, cached: 0.2 }, efforts: { low: 'low', medium: 'high', high: 'high', xhigh: 'max' } },
   { id: 'kimi/kimi-k3.2-flash', maker: 'kimi', name: 'Kimi K3.2 Flash', about: 'Fast and cheap, for everyday jobs', price: { input: 0.3, output: 1.2, cached: 0.006 }, efforts: EVERY_EFFORT },
 ];
+
+// On a plan nothing is billed per token. The price is still used to count work
+// towards the office's own daily limits, the same as for Claude.
+export const MODELS = MODEL_LIST.flatMap((m) => {
+  if (m.maker === 'openai') return [{ ...m, id: m.id.replace('/', '-plan/'), maker: 'openai-plan' }, m];
+  if (m.maker === 'kimi') return [{ ...m, id: m.id.replace('/kimi-', '-plan/'), maker: 'kimi-plan' }, m];
+  return [m];
+});
+const DEAREST = MODEL_LIST.find((m) => m.id === 'openai/gpt-6.3-astra');
 
 export const makerOf = (id) => (String(id).includes('/') ? String(id).split('/')[0] : 'claude');
 
@@ -37,12 +50,25 @@ export function costOf(model, { input = 0, cached = 0, written = 0, output = 0 }
 
 /** The models this office can use right now. */
 export class Catalogue {
-  constructor({ connected = {}, local = [] } = {}) {
+  constructor({ connected = {}, local = [], planModels = null } = {}) {
+    this.planModels = planModels; // what the player's ChatGPT plan includes: { slug, name }
     this.connected = { claude: true, ...connected };
     this.local = local; // { id: 'local/…', name, about, problem? }
   }
 
-  list() { return [...MODELS, ...this.local.map((m) => ({ ...m, maker: 'local' }))]; }
+  #onPlan() {
+    return this.planModels.map(({ slug, name }) => {
+      const id = `openai-plan/${slug}`;
+      const known = MODELS.find((m) => m.id === id);
+      // A model we have no price for counts as the dearest, to be careful.
+      return known ?? { id, maker: 'openai-plan', name, about: 'Included in your plan', price: DEAREST.price, efforts: DEAREST.efforts };
+    });
+  }
+
+  list() {
+    const fixed = this.planModels ? MODELS.flatMap((m, i) => (m.maker !== 'openai-plan' ? [m] : MODELS[i - 1]?.maker === 'claude' ? this.#onPlan() : [])) : MODELS;
+    return [...fixed, ...this.local.map((m) => ({ ...m, maker: 'local' }))];
+  }
 
   find(id) { return this.list().find((m) => m.id === id); }
 
@@ -50,15 +76,16 @@ export class Catalogue {
   problem(id) {
     const model = this.find(id);
     const maker = MAKERS[makerOf(id)];
+    if (!model && makerOf(id) === 'openai-plan') return `Your ChatGPT plan doesn't include ${id.split('/')[1]}.`;
     if (!model) return makerOf(id) === 'local' ? 'That model isn\'t running on this computer.' : 'Unknown model.';
     if (model.problem) return `${model.name} can't work here: ${model.problem}`;
-    if (model.maker !== 'local' && !this.connected[model.maker]) return `Connect ${maker.name} first to use ${model.name}.`;
+    if (model.maker !== 'local' && !this.connected[model.maker]) return `${model.maker === 'openai-plan' ? 'Sign in to ChatGPT' : `Connect ${maker.name}`} first to use ${model.name}.`;
     return null;
   }
 
   snapshot() {
     return {
-      makers: Object.entries(MAKERS).map(([id, m]) => ({ id, ...m, ready: id === 'local' ? this.local.some((l) => !l.problem) : Boolean(this.connected[id]) })),
+      makers: Object.entries(MAKERS).map(([id, m]) => ({ id, company: id, ...m, ...this.about?.(id), ready: id === 'local' ? this.local.some((l) => !l.problem) : Boolean(this.connected[id]) })),
       list: this.list().map(({ id, maker, name, about, price, problem }) => ({ id, maker, name, about, price: price && { input: price.input, output: price.output }, problem })),
     };
   }
@@ -66,7 +93,7 @@ export class Catalogue {
 
 /** For simulated offices: everything is connected, and nothing is real. */
 export const pretendCatalogue = () => new Catalogue({
-  connected: { openai: true, kimi: true },
+  connected: { openai: true, kimi: true, 'openai-plan': true, 'kimi-plan': true },
   local: [
     { id: 'local/ollama/qwen3:8b', name: 'qwen3:8b', about: 'Ollama (simulated)' },
     { id: 'local/lmstudio/gpt-oss-20b', name: 'gpt-oss-20b', about: 'LM Studio (simulated)' },

@@ -5,7 +5,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { WebSocketServer } from 'ws';
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
-const SETTINGS = new Set(['connect', 'disconnect', 'findLocal']);
+const SETTINGS = new Set(['connect', 'disconnect', 'findLocal', 'signIn', 'welcomed']);
 
 /**
  * Serves the page and the live connection. This connection can start agents

@@ -63,13 +63,13 @@ async function fakeServer(t, answers = []) {
   return { url: `http://127.0.0.1:${server.address().port}`, seen, lookup, answers, asked: () => seen.filter((s) => s.body && !lookup[s.url]) };
 }
 
-async function setup(t, { model, answers }) {
+async function setup(t, { model, answers, signIn }) {
   const data = dir();
   const folder = dir();
   execFileSync('git', ['init', '-q', folder]);
   writeFileSync(join(folder, 'hello.txt'), 'hello\nworld\n');
   const web = await fakeServer(t, answers);
-  const providers = new Providers({ file: join(data, 'keys.json'), urls: { openai: `${web.url}/v1`, kimi: `${web.url}/v1`, ollama: web.url, lmstudio: 'http://127.0.0.1:9' } });
+  const providers = new Providers({ file: join(data, 'keys.json'), urls: { openai: `${web.url}/v1`, kimi: `${web.url}/v1`, ollama: web.url, lmstudio: 'http://127.0.0.1:9' }, signIn });
   providers.keys = { openai: 'key-for-openai', kimi: 'key-for-kimi' };
   providers.connected = { claude: true, openai: true, kimi: true };
   providers.local = [{ id: 'local/ollama/qwen3:8b', name: 'qwen3:8b', about: 'Ollama', context: 32768 }];

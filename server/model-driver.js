@@ -137,11 +137,14 @@ export class ModelDriver {
 
   async #ask(agent, run, route, { system, tools, items }) {
     const { signal } = run.abort;
+    let key = null;
+    let turnedAway = null; // a sign-in that has just been refused, to be renewed once
     for (let attempt = 0; ; attempt++) {
       const reader = route.wire.reader();
       const body = route.wire.body({ model: route.model, system, tools, items, effort: route.info.efforts?.[agent.effort], context: route.context });
       try {
-        await post(route.url + route.wire.path, { key: route.key, body, signal, onMessage: (m) => reader.add(m) });
+        key = await route.auth(turnedAway);
+        await post(route.url + route.wire.path, { key, body, signal, onMessage: (m) => reader.add(m) });
         const answer = reader.end();
         if (!answer) throw new ModelError('The connection dropped part-way.', { code: 'dropped' });
         const usage = answer.usage ?? { input: size(body), output: Math.ceil(reader.seen / 4) };
@@ -156,6 +159,7 @@ export class ModelDriver {
           this.#emit(agent, run, { type: 'cost', usd: costOf(route.info, { input, cached: Math.min(input, run.lastInput), output: Math.ceil(reader.seen / 4) }) });
         }
         if (signal.aborted) return null;
+        if (error.status === 401 && route.renews && !turnedAway) { turnedAway = key; continue; }
         if (attempt >= this.waits.length || !worthRetrying(error)) throw new Error(this.providers.explain(error, agent.model));
         this.#emit(agent, run, { type: 'activity', text: 'Waiting to try again' });
         await pause(Math.max(this.waits[attempt], error.retryAfter * 1000 || 0), signal);
@@ -209,9 +213,9 @@ export class ModelDriver {
 }
 
 function worthRetrying({ status, code, retryAfter }) {
-  if (/quota|balance|billing/i.test(code) || retryAfter > 60) return false;
+  if (/quota|balance|billing|usage_limit/i.test(code) || retryAfter > 60) return false;
   return status === 408 || status === 429 || status >= 500
-    || /^(ECONNRESET|ETIMEDOUT|EAI_AGAIN|EPIPE|dropped|server_error|rate_limit_exceeded|server_is_overloaded|engine_overloaded_error)$/.test(code);
+    || /^(ECONNRESET|ETIMEDOUT|EAI_AGAIN|EPIPE|dropped|server_error|rate_limit_exceeded|server_is_overloaded|engine_overloaded_error|subscription_sharing_(usage|user)_unavailable)$/.test(code);
 }
 
 function pause(ms, signal) {

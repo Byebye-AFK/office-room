@@ -51,7 +51,8 @@ if (args.sim) {
   const projectNotes = existsSync(notes) ? `Project instructions from CLAUDE.md:\n\n${readFileSync(notes, 'utf8')}` : '';
   settings = models = new Providers({ file: join(home, 'keys.json') });
   await models.findLocal();
-  const claude = new ClaudeDriver({ worktrees, projectNotes });
+  models.refreshPlan();
+  const claude = new ClaudeDriver({ worktrees, projectNotes, setupFor: (id) => models.throughClaude(id) });
   driver = new Drivers({ claude, models: new ModelDriver({ providers: models, folderFor: (agent) => claude.folderFor(agent), dataDir, projectNotes }) });
 }
 
@@ -64,6 +65,7 @@ const app = createApp({
   dist: fileURLToPath(new URL('../dist', import.meta.url)),
   info: { mode: args.sim ? 'sim' : 'real', project: args.sim ? null : basename(resolve(args.project)) },
 });
+if (settings) settings.onChange = (text) => { app.stateChanged(); if (text) app.toast(text); };
 let saved;
 try { saved = store.load(); } catch (error) { fail(error.message); }
 office = new Office({
@@ -86,7 +88,7 @@ else {
   console.log(process.env.ANTHROPIC_API_KEY
     ? 'Claude agents: ANTHROPIC_API_KEY is set, so usage is charged to that key.'
     : 'Claude agents: your Claude Code login. Usage counts against your plan\'s limits.');
-  console.log(`Also connected: ${models.snapshot().makers.filter((m) => m.ready && m.id !== 'claude').map((m) => m.name).join(', ') || 'nothing yet. Add OpenAI, Kimi or local models when you hire someone'}.`);
+  console.log(`Also connected: ${models.snapshot().makers.filter((m) => m.ready && m.id !== 'claude').map((m) => m.name).join(', ') || 'nothing yet. Add ChatGPT, Kimi or local models when you hire someone'}.`);
 }
 
 if (args.open && process.platform === 'darwin') {

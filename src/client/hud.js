@@ -6,6 +6,7 @@ const money = (n) => `$${n.toFixed(2)}`;
 const small = (n) => `$${n < 1 ? n.toFixed(2) : n}`;
 const recall = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 const remember = (key, value) => { try { localStorage.setItem(key, value); } catch { /* storage may be blocked */ } };
+const COMPANIES = { claude: 'Claude', openai: 'OpenAI', kimi: 'Kimi', local: 'This computer' };
 const EFFORTS = [['low', 'Quick'], ['medium', 'Normal'], ['high', 'Careful']];
 
 /** Small DOM helper. Text always goes in as text, never as markup. */
@@ -39,8 +40,8 @@ export class Hud {
   }
 
   /** Runs a command; problems show as a message instead of vanishing. */
-  async run(command, onError = (text) => this.toast(text)) {
-    try { await this.sendCommand(command); return true; } catch (error) { this.play('refuse'); onError(error.message); return false; }
+  async run(command, onError = (text) => this.toast(text), onValue = () => {}) {
+    try { onValue(await this.sendCommand(command)); return true; } catch (error) { this.play('refuse'); onError(error.message); return false; }
   }
 
   get busy() { return this.chatId !== null || Boolean(document.querySelector('dialog[open]')); }
@@ -130,6 +131,20 @@ export class Hud {
     if (this.chatId) this.#renderChat();
     if ($('monitor').open) { this.#renderMonitor(); this.#renderModels(); }
     if ($('hire').open) this.refreshHire?.();
+    if (state.models.makers.some((m) => m.welcome)) this.#welcomePlan();
+  }
+
+  /** Shown once, after the first sign-in to ChatGPT. */
+  #welcomePlan() {
+    if (this.planDialog) return;
+    const dialog = this.planDialog = el('dialog', { 'aria-labelledby': 'plan-title' });
+    dialog.append(el('h2', { id: 'plan-title' }, 'You\'re using your ChatGPT plan'),
+      el('p', {}, 'Agents you hire on it use your ChatGPT plan. You can manage usage in ', el('a', { href: 'https://chatgpt.com/settings/usage', target: '_blank', rel: 'noopener noreferrer' }, 'ChatGPT settings'), '.'),
+      el('button', { type: 'button', className: 'go', onclick: () => dialog.close() }, 'Got it'));
+    dialog.addEventListener('close', async () => { dialog.remove(); await this.run({ type: 'welcomed' }); this.planDialog = null; });
+    document.body.append(dialog);
+    if (document.pointerLockElement) document.exitPointerLock();
+    dialog.showModal();
   }
 
   #modelName(id) { return this.state.models.list.find((m) => m.id === id)?.name ?? id.split('/').at(-1); }
@@ -223,9 +238,11 @@ export class Hud {
     const a = this.state.agents.find((x) => x.id === this.chatId);
     if (!a) { this.closeChat(); return; }
     const boss = a.bossId === 'you' ? 'you' : this.state.agents.find((x) => x.id === a.bossId)?.name;
+    const maker = this.state.models.makers.find((m) => a.model.startsWith(`${m.id}/`));
     $('who').replaceChildren(
       el('div', { className: 'row spread' }, el('h2', {}, a.name), el('span', { className: 'facts' }, el('i', { className: 'dot', style: `background:${statusColor(a)}` }), statusLabel(a))),
       el('p', { className: 'facts' }, `${a.kind === 'manager' ? 'Manager' : `Desk agent, works for ${boss}`} · ${this.#modelName(a.model)}, ${a.effort} thinking · ${money(a.spentToday)} today`),
+      ...(maker?.plan ? [el('p', { className: 'facts' }, `Using ${maker.name}. `, this.#usageLink(maker))] : []),
       ...(a.status === 'working' ? [el('p', { className: 'facts' }, a.activity)] : []),
     );
     this.#renderActions(a);
@@ -299,29 +316,40 @@ export class Hud {
     const cards = el('div', { className: 'cards' });
     const submit = el('button', { type: 'submit', className: 'go' });
 
-    const price = (m) => (m.maker === 'local' ? 'Free' : m.price ? `${small(m.price.input)} in, ${small(m.price.output)} out per million tokens` : 'On your Claude plan');
+    const price = (m) => (m.maker === 'local' ? 'Free' : models().makers.find((x) => x.id === m.maker).plan ? `On your ${models().makers.find((x) => x.id === m.maker).name}` : m.price ? `${small(m.price.input)} in, ${small(m.price.output)} out per million tokens` : 'On your Claude plan');
     const card = (m) => {
       const radio = el('input', { type: 'radio', name: 'model', value: m.id, checked: m.id === picked, disabled: Boolean(m.problem) });
       radio.onchange = () => { picked = m.id; draw(); };
       return el('label', { className: 'card' }, radio, el('b', {}, m.name), el('span', {}, m.about), el('small', {}, m.problem ? `Can't be used: ${m.problem}` : price(m)));
     };
+    const ways = (company) => models().makers.filter((m) => m.company === company);
+    // Shows a company, or one of the ways to pay it, starting with one that works.
+    const show = (makers) => {
+      maker = (makers.find((m) => m.ready) ?? makers[0]).id;
+      const first = models().list.find((x) => x.maker === maker && !x.problem);
+      if (first) picked = first.id;
+      draw();
+    };
+    const tab = (name, key, on, onclick) => el('button', { type: 'button', 'data-key': key, 'aria-pressed': String(on), onclick }, name);
     const draw = () => {
       const { makers, list } = models();
-      const focus = document.activeElement?.dataset?.maker ?? (document.activeElement?.name === 'model' ? 'model' : null);
-      tabs.replaceChildren(...makers.map((m) => el('button', { type: 'button', 'data-maker': m.id, 'aria-pressed': String(m.id === maker), onclick: () => { maker = m.id; const first = list.find((x) => x.maker === m.id && !x.problem); if (first) picked = first.id; draw(); } }, m.name)));
+      const focus = document.activeElement?.dataset?.key ?? (document.activeElement?.name === 'model' ? 'model' : null);
       const now = makers.find((m) => m.id === maker);
+      tabs.replaceChildren(...Object.entries(COMPANIES).map(([id, text]) => tab(text, id, id === now.company, () => show(ways(id)))));
       const mine = list.filter((m) => m.maker === maker);
       const parts = [];
+      const both = ways(now.company);
+      if (both.length > 1) parts.push(el('div', { className: 'ways', role: 'group', 'aria-label': 'How to pay' }, ...both.map((m) => tab(!m.plan ? 'API key' : m.id === 'kimi-plan' ? 'My membership' : 'My ChatGPT plan', `way-${m.id}`, m.id === maker, () => show([m])))));
       if (maker === 'local') parts.push(this.#localPanel(mine, sim), ...mine.map(card));
-      else if (now.ready) parts.push(...mine.map(card));
-      else parts.push(this.#connectPanel(now), ...mine.map((m) => el('div', { className: 'card off' }, el('b', {}, m.name), el('span', {}, m.about), el('small', {}, price(m)))));
+      else if (now.ready) parts.push(...(now.plan ? [this.#planNote(now)] : []), ...mine.map(card));
+      else parts.push(now.id === 'openai-plan' ? this.#signInPanel(now) : this.#connectPanel(now), ...mine.map((m) => el('div', { className: 'card off' }, el('b', {}, m.name), el('span', {}, m.about), el('small', {}, price(m)))));
       cards.replaceChildren(...parts);
       const chosen = list.find((m) => m.id === picked);
       const ok = chosen && !chosen.problem && chosen.maker === maker;
       submit.disabled = !ok;
       submit.textContent = ok ? `Hire with ${chosen.name}` : 'Choose a model first';
       if (focus === 'model') cards.querySelector(`input[value="${CSS.escape(picked)}"]`)?.focus();
-      else if (focus) tabs.querySelector(`[data-maker="${focus}"]`)?.focus();
+      else if (focus) form.querySelector(`[data-key="${focus}"]`)?.focus();
     };
     // Something connected or disappeared while the form was open. Leave a half-typed key alone.
     let seen = JSON.stringify(models());
@@ -352,6 +380,34 @@ export class Hud {
     job.focus();
   }
 
+  #usageLink(maker) { return el('a', { href: maker.usageUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Manage usage'); }
+
+  #planNote(maker) {
+    return el('p', { className: 'plan-note' }, el('b', {}, `Using ${maker.name}`), maker.account && ` ${maker.account} `, ' ', this.#usageLink(maker));
+  }
+
+  /** Signing in happens on OpenAI's own page. The office never sees the password. */
+  #signInPanel(maker) {
+    const problem = el('p', { className: 'error', role: 'alert', hidden: true });
+    const waiting = el('p', { hidden: true });
+    const begin = async (fresh) => {
+      problem.hidden = true;
+      const tab = window.open('about:blank', '_blank'); // opened now, while the click still allows it
+      let url;
+      if (!await this.run({ type: 'signIn', fresh }, (text) => { problem.textContent = text; problem.hidden = false; }, (value) => { url = value; })) { tab?.close(); return; }
+      if (tab) { tab.opener = null; tab.location.replace(url); }
+      waiting.replaceChildren('Finish signing in on the ChatGPT page. ', el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, tab ? 'Open it again' : 'Open the ChatGPT page'));
+      waiting.hidden = false;
+      waiting.scrollIntoView({ block: 'center' });
+    };
+    return el('div', { className: 'connect' }, el('b', {}, 'Use your ChatGPT plan'),
+      el('p', {}, 'Work counts towards the usage in your ChatGPT plan or credits. OpenAI doesn\'t bill it per token.'),
+      el('div', { className: 'row' }, el('button', { type: 'button', className: 'chatgpt', 'data-oai-siwc-button': '', onclick: () => begin(false) }, 'Continue with ChatGPT'),
+        maker.returning && el('button', { type: 'button', onclick: () => begin(true) }, 'Use a different account')),
+      waiting, problem,
+      el('p', { className: 'facts' }, 'The sign-in is kept in a file only you can read, on this computer. Files these agents open are sent to OpenAI.'));
+  }
+
   /** Asks for a company's key. It goes to the office server on this computer and never comes back to the page. */
   #connectPanel(maker) {
     const key = el('input', { type: 'password', autocomplete: 'off', spellcheck: false, 'aria-label': `${maker.name} API key`, placeholder: `Paste your ${maker.name} API key` });
@@ -369,10 +425,12 @@ export class Hud {
     };
     save.onclick = connect;
     key.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); connect(); } };
-    return el('div', { className: 'connect' }, el('b', {}, `Connect ${maker.name}`),
-      el('p', {}, 'You need an API key. ', el('a', { href: maker.keyUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Get one here'), `. ${maker.note}, separately from any chat subscription.`),
+    const link = (text) => el('a', { href: maker.keyUrl, target: '_blank', rel: 'noopener noreferrer' }, text);
+    return el('div', { className: 'connect' }, el('b', {}, `Connect ${maker.plan ? 'your ' : ''}${maker.name}`),
+      maker.plan ? el('p', {}, 'Kimi gives members a key for other apps. Create it in the ', link('Kimi Code Console'), ' and paste it here. Work counts towards your membership. Your plan must include Kimi Code.')
+        : el('p', {}, 'You need an API key. ', link('Get one here'), `. ${maker.note}, separately from any chat subscription.`),
       el('div', { className: 'row nowrap' }, key, save), problem,
-      el('p', { className: 'facts' }, `The key is kept in a file only you can read, on this computer. Files these agents open are sent to ${maker.name}.`));
+      el('p', { className: 'facts' }, `The key is kept in a file only you can read, on this computer. Files these agents open are sent to ${COMPANIES[maker.company]}.`));
   }
 
   #localPanel(found, sim) {
@@ -431,10 +489,10 @@ export class Hud {
     const key = JSON.stringify([models, caps.deskModel]);
     if (key === this.modelsKey) return;
     this.modelsKey = key;
-    const connected = models.makers.filter((m) => m.keyUrl && m.ready);
+    const connected = models.makers.filter((m) => m.company !== 'claude' && m.id !== 'local' && m.ready);
     $('models').replaceChildren(
       label('When managers hire, use', this.#modelMenu(caps.deskModel, async (deskModel) => { const ok = await this.run({ type: 'caps', deskModel }); if (ok) this.toast(`Managers now hire ${this.#modelName(deskModel)}.`); return ok; }, 'Model that managers hire')),
-      ...(this.info.mode === 'sim' ? [] : connected.map((m) => el('button', { type: 'button', onclick: () => this.run({ type: 'disconnect', maker: m.id }) }, `Disconnect ${m.name}`))));
+      ...(this.info.mode === 'sim' ? [] : connected.map((m) => el('button', { type: 'button', onclick: () => this.run({ type: 'disconnect', maker: m.id }) }, m.id === 'openai-plan' ? 'Sign out of ChatGPT' : `Disconnect ${m.name}${m.plan ? '' : ' API key'}`))));
   }
 
   lockedOut() {

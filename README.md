@@ -40,18 +40,30 @@ everyone and close the office.
 ## Choosing who works for you
 
 Press E at an empty desk to hire. Pick a model there, and how hard it should think.
-The monitor (M) sets which model the managers hire; the managers themselves run on Claude.
-You can change someone's model in their chat while they aren't working.
+The monitor (M) sets which model the managers hire; the managers
+themselves start on Claude. You can change anyone's model in their chat while they aren't working.
 
 | | What you need | What it costs |
 | --- | --- | --- |
 | Claude | Your Claude Code sign-in | Counts towards your plan |
-| OpenAI | An [API key](https://platform.openai.com/api-keys) | Billed by OpenAI per token |
-| Kimi | An [API key](https://platform.kimi.ai/console/api-keys) | Billed by Moonshot per token |
+| ChatGPT plan | Press **Continue with ChatGPT** and sign in | Counts towards your [ChatGPT usage](https://chatgpt.com/settings/usage) |
+| Kimi membership | A membership key from the [Kimi Code Console](https://www.kimi.ai/code/console) | Counts towards your membership |
+| OpenAI key | An [API key](https://platform.openai.com/api-keys) | Billed by OpenAI per token |
+| Kimi key | An [API key](https://platform.kimi.ai/console/api-keys) | Billed by Moonshot per token |
 | This computer | [Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai) running, with a model that can use tools | Free |
 
+- A plan and a key can both be connected. An agent stays on the one you hired it with: when a plan runs
+  out the agent stops and says so, and never moves to a paid key.
+- On a plan, the dollars shown are an estimate at API prices. They only count towards the office's own
+  daily limits.
+- OpenAI allows plan use in open-source apps that run on your own computer. The sign-in happens on their
+  page. **Sign out of ChatGPT** is in the monitor (M).
+- Kimi has no sign-in for other apps and lets only some of them use a membership. Claude Code is one, so
+  these agents run through it, with [Kimi's own settings](https://www.kimi.com/code/docs/en/third-party-tools/claude-code.html).
+  Your Claude sign-in isn't sent to Kimi.
 - Paste a key only into the office's own hiring screen. It is checked, then kept in
-  `~/.agent-office/keys.json`, which only you can read. It is never sent back to the page.
+  `~/.agent-office/keys.json`, which only you can read. It is never sent back to the page. The ChatGPT
+  sign-in is kept in the same file.
 - Files an agent opens are sent to the company whose model it runs on. Local models send nothing out.
 - Prices shown are from 31 December 2026 and kept in `src/core/models.js`. Your bill is what counts.
 - Local models get 32,768 tokens of context in Ollama. Set `OFFICE_LOCAL_CONTEXT` to change it;

@@ -442,6 +442,9 @@ function hitDummy(kind) {
   sound.play(kind === 'bat' ? 'bat' : 'soft', at);
 }
 
+// The browser can take a moment to capture the mouse, and by then a form may be open.
+document.addEventListener('pointerlockchange', () => { if (hud.busy && document.pointerLockElement) document.exitPointerLock(); });
+
 // ---- keys -----------------------------------------------------------------------------
 
 function interact() {

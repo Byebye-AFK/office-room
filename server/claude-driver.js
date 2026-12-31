@@ -2,10 +2,18 @@ import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { createSdkMcpServer, query as sdkQuery, tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
+import { costOf } from '../src/core/models.js';
 import { DESK_PROMPT, MANAGER_ACTIONS, MANAGER_PROMPT, SPOKEN } from './roles.js';
 
 const DESK_TOOLS = ['Read', 'Glob', 'Grep', 'Edit', 'Write', 'Bash', 'WebSearch', 'WebFetch'];
 const MANAGER_TOOLS = ['Read', 'Glob', 'Grep'];
+
+// Claude Code counts a model it doesn't know at $5 in and $25 out per million
+// tokens. We count at the model's own price, and stretch its limit to match.
+const UNKNOWN_INPUT = 5;
+const ownCount = (message, info) => Object.values(message.modelUsage ?? {}).reduce((sum, u) => sum + costOf(info, {
+  input: u.inputTokens + u.cacheReadInputTokens + u.cacheCreationInputTokens, cached: u.cacheReadInputTokens, written: u.cacheCreationInputTokens, output: u.outputTokens,
+}), 0);
 
 /**
  * One Claude process, which lasts for one stretch of work. The conversation is
@@ -51,10 +59,20 @@ class Session {
   }
 }
 
+/** Claude Code's advice on signing in is about Claude, which would mislead here. */
+export function explain(session, said) {
+  if (!session.other) return said;
+  const text = said.replace(/^API Error:( Request rejected)?( \(?\d+\)?)?[ ·:]*/, '');
+  if (/\/login|401|api key|authenticat/i.test(said)) return 'Kimi no longer accepts your membership key. Connect it again from the hiring screen, then press Continue work.';
+  if (/usage limit|credit balance/i.test(text)) return `Kimi: ${text.replace(/\.?$/, '.')} Your quota is at kimi.ai/code/console. Press Continue work when it's back.`;
+  return `Kimi: ${text}`;
+}
+
 export class ClaudeDriver {
-  constructor({ worktrees, projectNotes = '', query = sdkQuery, stopWaitMs = 3000 }) {
+  constructor({ worktrees, projectNotes = '', setupFor = () => null, query = sdkQuery, stopWaitMs = 3000 }) {
     this.worktrees = worktrees;
     this.projectNotes = projectNotes;
+    this.setupFor = setupFor; // for models other than Claude: { model, info, env }
     this.closing = false;
     this.query = query;
     this.stopWaitMs = stopWaitMs;
@@ -110,7 +128,7 @@ export class ClaudeDriver {
       const session = this.sessions.get(agent.id);
       if (!session) return; // applied when the next session starts
       if (session.model !== agent.model) { // a whack on Haiku, or its boost wearing off
-        await session.query.setModel(agent.model);
+        await session.query.setModel(this.setupFor(agent.model)?.model ?? agent.model);
         session.model = agent.model;
       }
       await session.query.applyFlagSettings({ effortLevel: agent.effort });
@@ -166,13 +184,15 @@ export class ClaudeDriver {
   #start(agent, session, cwd) {
     const isManager = agent.kind === 'manager';
     session.model = agent.model;
+    const other = session.other = this.setupFor(agent.model);
     session.query = this.query({
       prompt: session.input(),
       options: {
         cwd,
-        model: agent.model,
+        model: other?.model ?? agent.model,
+        ...(other ? { env: other.env } : {}),
         effort: agent.effort,
-        maxBudgetUsd: this.office.grant(agent.id),
+        maxBudgetUsd: this.office.grant(agent.id) * (other ? UNKNOWN_INPUT / other.info.price.input : 1),
         ...(agent.sessionId ? { resume: agent.sessionId } : {}),
         systemPrompt: { type: 'preset', preset: 'claude_code', append: [(isManager ? MANAGER_PROMPT : DESK_PROMPT)(agent), this.projectNotes].filter(Boolean).join('\n\n') },
         // No built-in sub-agents: every hire must go through the office and its caps.
@@ -214,7 +234,9 @@ export class ClaudeDriver {
     return new Promise((resolve) => {
       const settle = (allow) => {
         session.approvals.delete(approvalId);
-        resolve(allow ? { behavior: 'allow', updatedInput: input } : { behavior: 'deny', message: 'The player said no to this. Find another way, or explain why it is needed.' });
+        // Another company's key is in Claude Code's surroundings; the commands it runs don't need it.
+        const run = session.other && name === 'Bash' ? { ...input, command: `unset ANTHROPIC_API_KEY\n${input.command}` } : input;
+        resolve(allow ? { behavior: 'allow', updatedInput: run } : { behavior: 'deny', message: 'The player said no to this. Find another way, or explain why it is needed.' });
       };
       session.approvals.set(approvalId, settle);
       signal?.addEventListener('abort', () => {
@@ -238,7 +260,7 @@ export class ClaudeDriver {
     // The process has ended, whether we asked for it or not.
     if (this.sessions.get(agent.id) === session) {
       this.sessions.delete(agent.id);
-      const text = failure?.message ?? 'The session ended unexpectedly.';
+      const text = explain(session, failure?.message ?? 'The session ended unexpectedly.');
       if (/no conversation found/i.test(text)) this.#emit(agent, session, { type: 'session', sessionId: null });
       this.#emit(agent, session, { type: 'error', text });
       const texts = session.unread();
@@ -266,7 +288,7 @@ export class ClaudeDriver {
   #onResult(agent, session, message) {
     // The SDK reports a running total. A crash can report zero, and a session
     // whose saved total was lost starts again from nothing.
-    const total = message.total_cost_usd || 0;
+    const total = session.other ? ownCount(message, session.other.info) : message.total_cost_usd || 0;
     const usd = total >= session.costSoFar ? total - session.costSoFar : total;
     if (total > 0) {
       session.costSoFar = total;
@@ -293,7 +315,7 @@ export class ClaudeDriver {
       if (texts.length) tell({ type: 'undelivered', texts });
       tell({ type: 'turnEnd', usd, reason: 'budget' });
     } else {
-      const text = message.errors?.join(' ') || message.result || 'Something went wrong.';
+      const text = explain(session, message.errors?.join(' ') || message.result || 'Something went wrong.');
       if (/no conversation found/i.test(text)) tell({ type: 'session', sessionId: null });
       tell({ type: 'error', usd, text });
       if (texts.length) tell({ type: 'undelivered', texts });
