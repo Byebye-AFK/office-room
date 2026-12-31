@@ -1,0 +1,718 @@
+{
+ "brightest": 6.0,
+ "materials": {
+  "art0": {
+   "map": "art0",
+   "rough": 0.85,
+   "normal": false
+  },
+  "art1": {
+   "map": "art1",
+   "rough": 0.85,
+   "normal": false
+  },
+  "art2": {
+   "map": "art2",
+   "rough": 0.85,
+   "normal": false
+  },
+  "black": {
+   "color": "#17181a",
+   "rough": 0.42,
+   "metal": 0.4,
+   "normal": false
+  },
+  "books": {
+   "map": "books",
+   "rough": 0.7,
+   "normal": false
+  },
+  "brass": {
+   "color": "#c79a4b",
+   "rough": 0.26,
+   "metal": 1,
+   "normal": false
+  },
+  "brick": {
+   "map": "brick",
+   "tile": 1.5,
+   "rough": 0.9,
+   "normal": true
+  },
+  "brickdark": {
+   "map": "brick",
+   "tile": 1.5,
+   "color": "#9b9c9e",
+   "rough": 0.9,
+   "normal": true
+  },
+  "calendar": {
+   "map": "calendar",
+   "rough": 0.8,
+   "normal": false
+  },
+  "carpet": {
+   "map": "carpet",
+   "tile": 1.2,
+   "rough": 0.97,
+   "normal": true
+  },
+  "ceiling": {
+   "map": "ceiling",
+   "tile": 1.2,
+   "rough": 0.95,
+   "normal": true
+  },
+  "ceilingdark": {
+   "map": "plaster",
+   "tile": 2,
+   "color": "#55585b",
+   "rough": 0.95,
+   "normal": true
+  },
+  "ceramic": {
+   "color": "#f3f1ec",
+   "rough": 0.18,
+   "normal": false
+  },
+  "ceramicblue": {
+   "color": "#2f5f7d",
+   "rough": 0.2,
+   "normal": false
+  },
+  "chrome": {
+   "color": "#d8dadd",
+   "rough": 0.12,
+   "metal": 1,
+   "normal": false
+  },
+  "code": {
+   "map": "code",
+   "rough": 0.3,
+   "glow": 1.0,
+   "normal": false
+  },
+  "concrete": {
+   "map": "concrete",
+   "tile": 3.2,
+   "rough": 0.6,
+   "normal": true
+  },
+  "cork": {
+   "map": "cork",
+   "rough": 0.95,
+   "normal": false
+  },
+  "fabricblue": {
+   "map": "fabric",
+   "tile": 0.35,
+   "color": "#33506b",
+   "rough": 0.95,
+   "normal": true
+  },
+  "fabriccream": {
+   "map": "fabric",
+   "tile": 0.35,
+   "color": "#e4dac6",
+   "rough": 0.95,
+   "normal": true
+  },
+  "fabricgrey": {
+   "map": "fabric",
+   "tile": 0.35,
+   "color": "#767d84",
+   "rough": 0.95,
+   "normal": true
+  },
+  "fabricrust": {
+   "map": "fabric",
+   "tile": 0.35,
+   "color": "#b0573a",
+   "rough": 0.95,
+   "normal": true
+  },
+  "glass": {
+   "color": "#dfeeee",
+   "rough": 0.05,
+   "glass": 0.1,
+   "normal": false
+  },
+  "labels": {
+   "map": "labels",
+   "rough": 0.5,
+   "normal": false
+  },
+  "lamp": {
+   "color": "#fff1dc",
+   "glow": 3.2,
+   "light": true,
+   "normal": false
+  },
+  "lampcool": {
+   "color": "#f3f7ff",
+   "glow": 3.0,
+   "light": true,
+   "normal": false
+  },
+  "leaf": {
+   "color": "#3f6b35",
+   "rough": 0.5,
+   "sides": 2,
+   "normal": false
+  },
+  "leafdark": {
+   "color": "#234a2c",
+   "rough": 0.42,
+   "sides": 2,
+   "normal": false
+  },
+  "leaflight": {
+   "color": "#7d9c4f",
+   "rough": 0.55,
+   "sides": 2,
+   "normal": false
+  },
+  "leather": {
+   "map": "leather",
+   "tile": 0.5,
+   "color": "#2a211d",
+   "rough": 0.42,
+   "normal": true
+  },
+  "leathertan": {
+   "map": "leather",
+   "tile": 0.5,
+   "color": "#a06a3f",
+   "rough": 0.45,
+   "normal": true
+  },
+  "locker": {
+   "color": "#4d6470",
+   "rough": 0.45,
+   "metal": 0.3,
+   "normal": false
+  },
+  "maple": {
+   "map": "maple",
+   "tile": 1.4,
+   "rough": 0.42,
+   "normal": true
+  },
+  "mesh": {
+   "map": "fabric",
+   "tile": 0.22,
+   "color": "#2c3035",
+   "rough": 0.85,
+   "normal": true
+  },
+  "oak": {
+   "map": "oak",
+   "tile": 1.15,
+   "rough": 0.42,
+   "color": "#ddd2c6",
+   "normal": true
+  },
+  "olive": {
+   "color": "#59603f",
+   "rough": 0.7,
+   "normal": false
+  },
+  "orange": {
+   "color": "#e8641b",
+   "rough": 0.45,
+   "normal": false
+  },
+  "paint": {
+   "color": "#f4f3ef",
+   "rough": 0.45,
+   "normal": false
+  },
+  "paper": {
+   "map": "paper",
+   "rough": 0.9,
+   "normal": false
+  },
+  "pegboard": {
+   "color": "#5c6267",
+   "rough": 0.7,
+   "metal": 0,
+   "normal": false
+  },
+  "plastic": {
+   "color": "#1f2124",
+   "rough": 0.55,
+   "normal": false
+  },
+  "plasticlight": {
+   "color": "#d9dadb",
+   "rough": 0.5,
+   "normal": false
+  },
+  "red": {
+   "color": "#a3261d",
+   "rough": 0.4,
+   "normal": false
+  },
+  "rubber": {
+   "color": "#121314",
+   "rough": 0.9,
+   "normal": false
+  },
+  "rug": {
+   "map": "rug",
+   "tile": 3,
+   "rough": 0.98,
+   "normal": true
+  },
+  "ruggrey": {
+   "map": "fabric",
+   "tile": 0.5,
+   "color": "#b9b2a4",
+   "rough": 0.98,
+   "normal": true
+  },
+  "screenoff": {
+   "color": "#0b0c0e",
+   "rough": 0.12,
+   "normal": false
+  },
+  "shade": {
+   "color": "#efe2c8",
+   "rough": 0.9,
+   "glow": 0.55,
+   "sides": 2,
+   "normal": false
+  },
+  "sign": {
+   "map": "sign",
+   "rough": 0.6,
+   "normal": false
+  },
+  "soil": {
+   "color": "#2b1f17",
+   "rough": 1,
+   "normal": false
+  },
+  "steel": {
+   "map": "steel",
+   "tile": 0.6,
+   "rough": 0.38,
+   "metal": 1,
+   "normal": true
+  },
+  "stone": {
+   "map": "concrete",
+   "tile": 1.2,
+   "color": "#c9c6c0",
+   "rough": 0.55,
+   "normal": true
+  },
+  "target": {
+   "map": "target",
+   "rough": 0.9,
+   "normal": false
+  },
+  "terracotta": {
+   "color": "#b36a47",
+   "rough": 0.85,
+   "normal": false
+  },
+  "trim": {
+   "color": "#f2efe8",
+   "rough": 0.5,
+   "normal": false
+  },
+  "wall": {
+   "map": "plaster",
+   "tile": 2,
+   "color": "#efe9dd",
+   "rough": 0.9,
+   "normal": true
+  },
+  "wallcool": {
+   "map": "plaster",
+   "tile": 2,
+   "color": "#e3e7e6",
+   "rough": 0.9,
+   "normal": true
+  },
+  "wallgreen": {
+   "map": "plaster",
+   "tile": 2,
+   "color": "#51685f",
+   "rough": 0.88,
+   "normal": true
+  },
+  "walnut": {
+   "map": "walnut",
+   "tile": 1.6,
+   "rough": 0.45,
+   "normal": true
+  },
+  "white": {
+   "color": "#f6f5f1",
+   "rough": 0.85,
+   "normal": false
+  },
+  "whiteboard": {
+   "map": "whiteboard",
+   "rough": 0.22,
+   "normal": false
+  },
+  "yellow": {
+   "color": "#e2b01f",
+   "rough": 0.55,
+   "normal": false
+  }
+ },
+ "obstacles": [
+  {
+   "x0": -7.0,
+   "x1": 7.0,
+   "z0": 5.15,
+   "z1": 6.85
+  },
+  {
+   "x0": 7.05,
+   "x1": 10.15,
+   "z0": 18.125,
+   "z1": 19.075
+  },
+  {
+   "x0": 11.625,
+   "x1": 12.575,
+   "z0": 15.05,
+   "z1": 17.35
+  },
+  {
+   "x0": 5.575,
+   "x1": 6.425,
+   "z0": 15.175,
+   "z1": 16.025
+  },
+  {
+   "x0": 8.175,
+   "x1": 9.025,
+   "z0": 13.875,
+   "z1": 14.725
+  },
+  {
+   "x0": 8.25,
+   "x1": 9.35,
+   "z0": 15.95,
+   "z1": 17.05
+  },
+  {
+   "x0": 11.95,
+   "x1": 13.05,
+   "z0": 18.3,
+   "z1": 19.3
+  },
+  {
+   "x0": -5.3,
+   "x1": -2.3,
+   "z0": 19.62,
+   "z1": 20.02
+  },
+  {
+   "x0": -1.5,
+   "x1": 1.5,
+   "z0": 19.62,
+   "z1": 20.02
+  },
+  {
+   "x0": 2.3,
+   "x1": 5.3,
+   "z0": 19.62,
+   "z1": 20.02
+  },
+  {
+   "x0": -2.075,
+   "x1": -1.725,
+   "z0": 19.325,
+   "z1": 19.675
+  },
+  {
+   "x0": 1.725,
+   "x1": 2.075,
+   "z0": 19.325,
+   "z1": 19.675
+  },
+  {
+   "x0": -11.7,
+   "x1": -7.5,
+   "z0": 19.44,
+   "z1": 20.0
+  },
+  {
+   "x0": -12.625,
+   "x1": -11.775,
+   "z0": 13.775,
+   "z1": 14.625
+  },
+  {
+   "x0": -12.15,
+   "x1": -11.65,
+   "z0": 12.55,
+   "z1": 13.05
+  },
+  {
+   "x0": -13.375,
+   "x1": -12.825,
+   "z0": 9.225,
+   "z1": 9.775
+  },
+  {
+   "x0": -13.375,
+   "x1": -12.825,
+   "z0": 4.625,
+   "z1": 5.175
+  },
+  {
+   "x0": 12.825,
+   "x1": 13.375,
+   "z0": 0.725,
+   "z1": 1.275
+  },
+  {
+   "x0": -13.375,
+   "x1": -12.825,
+   "z0": 18.825,
+   "z1": 19.375
+  },
+  {
+   "x0": 12.925,
+   "x1": 13.475,
+   "z0": 13.325,
+   "z1": 13.875
+  },
+  {
+   "x0": -13.375,
+   "x1": -12.825,
+   "z0": 0.525,
+   "z1": 1.075
+  },
+  {
+   "x0": 13.46,
+   "x1": 14.0,
+   "z0": 2.3,
+   "z1": 5.9
+  },
+  {
+   "x0": -10.5,
+   "x1": -8.7,
+   "z0": 1.3,
+   "z1": 1.9
+  },
+  {
+   "x0": -9.7,
+   "x1": -7.3,
+   "z0": -7.27,
+   "z1": -6.29
+  },
+  {
+   "x0": -1.2,
+   "x1": 1.2,
+   "z0": -7.27,
+   "z1": -6.29
+  },
+  {
+   "x0": 7.3,
+   "x1": 9.7,
+   "z0": -7.27,
+   "z1": -6.29
+  },
+  {
+   "x0": -9.7,
+   "x1": -7.3,
+   "z0": -14.27,
+   "z1": -13.29
+  },
+  {
+   "x0": -1.2,
+   "x1": 1.2,
+   "z0": -14.27,
+   "z1": -13.29
+  },
+  {
+   "x0": 7.3,
+   "x1": 9.7,
+   "z0": -14.27,
+   "z1": -13.29
+  },
+  {
+   "x0": -4.5,
+   "x1": -4.0,
+   "z0": -11.25,
+   "z1": -10.75
+  },
+  {
+   "x0": 4.0,
+   "x1": 4.5,
+   "z0": -11.25,
+   "z1": -10.75
+  },
+  {
+   "x0": -12.4,
+   "x1": -8.8,
+   "z0": -20.02,
+   "z1": -19.62
+  },
+  {
+   "x0": -8.2,
+   "x1": -4.6,
+   "z0": -20.02,
+   "z1": -19.62
+  },
+  {
+   "x0": -3.38,
+   "x1": -1.02,
+   "z0": -20.01,
+   "z1": -19.35
+  },
+  {
+   "x0": 9.85,
+   "x1": 10.55,
+   "z0": -19.98,
+   "z1": -19.32
+  },
+  {
+   "x0": 10.75,
+   "x1": 12.25,
+   "z0": -19.975,
+   "z1": -19.425
+  },
+  {
+   "x0": 12.8,
+   "x1": 13.2,
+   "z0": -19.9,
+   "z1": -19.5
+  },
+  {
+   "x0": -10.7,
+   "x1": -8.1,
+   "z0": -1.425,
+   "z1": -0.475
+  },
+  {
+   "x0": -9.85,
+   "x1": -8.95,
+   "z0": -3.05,
+   "z1": -2.15
+  },
+  {
+   "x0": -12.025,
+   "x1": -11.175,
+   "z0": -2.825,
+   "z1": -1.975
+  },
+  {
+   "x0": 1.1,
+   "x1": 3.3,
+   "z0": -3.15,
+   "z1": -1.65
+  },
+  {
+   "x0": -13.375,
+   "x1": -12.825,
+   "z0": -5.875,
+   "z1": -5.325
+  },
+  {
+   "x0": 12.825,
+   "x1": 13.375,
+   "z0": -5.875,
+   "z1": -5.325
+  },
+  {
+   "x0": 12.825,
+   "x1": 13.375,
+   "z0": -10.575,
+   "z1": -10.025
+  },
+  {
+   "x0": -13.375,
+   "x1": -12.825,
+   "z0": -10.575,
+   "z1": -10.025
+  },
+  {
+   "x0": -13.475,
+   "x1": -12.925,
+   "z0": -19.475,
+   "z1": -18.925
+  },
+  {
+   "x0": 12.825,
+   "x1": 13.375,
+   "z0": -1.175,
+   "z1": -0.625
+  },
+  {
+   "x0": -13.375,
+   "x1": -12.825,
+   "z0": -15.275,
+   "z1": -14.725
+  },
+  {
+   "x0": 12.825,
+   "x1": 13.375,
+   "z0": -15.275,
+   "z1": -14.725
+  },
+  {
+   "x0": 23.95,
+   "x1": 24.31,
+   "z0": 6.9,
+   "z1": 14.1
+  },
+  {
+   "x0": 16.6,
+   "x1": 19.2,
+   "z0": 14.18,
+   "z1": 14.98
+  },
+  {
+   "x0": 20.95,
+   "x1": 22.85,
+   "z0": 14.425,
+   "z1": 14.975
+  },
+  {
+   "x0": 16.05,
+   "x1": 18.15,
+   "z0": 6.0,
+   "z1": 6.54
+  },
+  {
+   "x0": 20.025,
+   "x1": 20.575,
+   "z0": 6.425,
+   "z1": 6.975
+  },
+  {
+   "x0": 14.5,
+   "x1": 15.2,
+   "z0": 14.1,
+   "z1": 14.8
+  },
+  {
+   "x0": 15.325,
+   "x1": 15.875,
+   "z0": 14.225,
+   "z1": 14.775
+  },
+  {
+   "x0": 14.5,
+   "x1": 15.1,
+   "z0": 6.9,
+   "z1": 7.5
+  },
+  {
+   "x0": 18.15,
+   "x1": 19.85,
+   "z0": 10.375,
+   "z1": 10.825
+  }
+ ]
+}

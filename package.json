@@ -1,0 +1,28 @@
+{
+  "name": "agent-office",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A 3D office where every character is a real AI agent",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "scripts": {
+    "demo": "npm run build && node server/index.js --sim",
+    "start": "npm run build && node server/index.js",
+    "build": "vite build",
+    "test": "node --test --test-timeout=15000 test/*.test.js",
+    "demo:file": "node scripts/build-demo.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.358",
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "three": "^0.188.0",
+    "ws": "^8.23.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6"
+  }
+}

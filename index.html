@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent office</title>
+<meta name="claude:search" content="A 3D office game where characters are AI agents. Walk between a boardroom with four managers and a room of desk agents, give out work, whack agents to make them think harder, knock them out and revive them. Realistic rooms and people, a weapons room to take a bat, hammer or gun from, first or third person view.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/src/client/style.css">
+</head>
+<body>
+<canvas id="scene" tabindex="0" aria-label="3D office. Use W A S D to walk, the mouse to look, and E to talk."></canvas>
+<div id="loading"><h1>Agent office</h1><progress max="1" value="0" aria-label="Loading the office"></progress><p>Opening the office</p></div>
+<div id="hud">
+  <header id="status" aria-live="polite"></header>
+  <div id="crosshair" aria-hidden="true"></div>
+  <div id="prompt" hidden></div>
+  <div id="call" hidden></div>
+  <div id="toasts" role="status"></div>
+  <nav id="bar" aria-label="Weapons and views"></nav>
+  <p id="keys">W A S D walk · E talk, hire, take or use<span id="voice-keys" hidden> · hold T to speak · C call</span> · click to swing, shoot or throw · G put it down · R revive · V view · M monitor · N sound · Esc free the mouse</p>
+</div>
+<aside id="chat" hidden></aside>
+<dialog id="hire"></dialog>
+<dialog id="monitor"></dialog>
+<dialog id="welcome"></dialog>
+<script type="module" src="/src/client/main.js"></script>
+</body>
+</html>
