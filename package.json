@@ -2,6 +2,7 @@
   "name": "agent-office",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "A 3D office where every character is a real AI agent",
   "engines": {

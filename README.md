@@ -142,3 +142,7 @@ Conversations and settings are kept in `~/.agent-office`.
 - `src/client` the 3D office
 - `npm test` runs the tests; `npm run demo:file` packs the demo into a folder
 - `art` how the rooms and people were made, and credits
+
+## Licence
+
+[MIT](LICENSE). The people come from MakeHuman and its community under CC0; see `art/README.md`.
