@@ -6,7 +6,7 @@ const money = (n) => `$${n.toFixed(2)}`;
 const small = (n) => `$${n < 1 ? n.toFixed(2) : n}`;
 const recall = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 const remember = (key, value) => { try { localStorage.setItem(key, value); } catch { /* storage may be blocked */ } };
-const COMPANIES = { claude: 'Claude', openai: 'OpenAI', kimi: 'Kimi', local: 'This computer' };
+const COMPANIES = { claude: 'Claude', antigravity: 'Antigravity', openai: 'OpenAI', kimi: 'Kimi', local: 'This computer' };
 const EFFORTS = [['low', 'Quick'], ['medium', 'Normal'], ['high', 'Careful']];
 
 /** Small DOM helper. Text always goes in as text, never as markup. */
@@ -342,7 +342,7 @@ export class Hud {
       if (both.length > 1) parts.push(el('div', { className: 'ways', role: 'group', 'aria-label': 'How to pay' }, ...both.map((m) => tab(!m.plan ? 'API key' : m.id === 'kimi-plan' ? 'My membership' : 'My ChatGPT plan', `way-${m.id}`, m.id === maker, () => show([m])))));
       if (maker === 'local') parts.push(this.#localPanel(mine, sim), ...mine.map(card));
       else if (now.ready) parts.push(...(now.plan ? [this.#planNote(now)] : []), ...mine.map(card));
-      else parts.push(now.id === 'openai-plan' ? this.#signInPanel(now) : this.#connectPanel(now), ...mine.map((m) => el('div', { className: 'card off' }, el('b', {}, m.name), el('span', {}, m.about), el('small', {}, price(m)))));
+      else parts.push(now.id === 'openai-plan' ? this.#signInPanel(now) : now.id === 'antigravity' ? this.#antigravityPanel(now) : this.#connectPanel(now), ...mine.map((m) => el('div', { className: 'card off' }, el('b', {}, m.name), el('span', {}, m.about), el('small', {}, price(m)))));
       cards.replaceChildren(...parts);
       const chosen = list.find((m) => m.id === picked);
       const ok = chosen && !chosen.problem && chosen.maker === maker;
@@ -380,7 +380,7 @@ export class Hud {
     job.focus();
   }
 
-  #usageLink(maker) { return el('a', { href: maker.usageUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Manage usage'); }
+  #usageLink(maker) { return maker.usageUrl ? el('a', { href: maker.usageUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Manage usage') : ''; }
 
   #planNote(maker) {
     return el('p', { className: 'plan-note' }, el('b', {}, `Using ${maker.name}`), maker.account && ` ${maker.account} `, ' ', this.#usageLink(maker));
@@ -431,6 +431,20 @@ export class Hud {
         : el('p', {}, 'You need an API key. ', link('Get one here'), `. ${maker.note}, separately from any chat subscription.`),
       el('div', { className: 'row nowrap' }, key, save), problem,
       el('p', { className: 'facts' }, `The key is kept in a file only you can read, on this computer. Files these agents open are sent to ${COMPANIES[maker.company]}.`));
+  }
+
+  #antigravityPanel() {
+    const check = el('button', { type: 'button' }, 'Check again');
+    check.onclick = async () => {
+      check.disabled = true;
+      check.textContent = 'Checking';
+      await this.run({ type: 'findAntigravity' });
+      check.disabled = false;
+      check.textContent = 'Check again';
+    };
+    return el('div', { className: 'connect' }, el('b', {}, 'Connect Antigravity'),
+      el('p', {}, 'Install the Antigravity CLI (agy) and sign in by running ', el('code', {}, 'agy'), ' in your terminal, then check again.'),
+      check);
   }
 
   #localPanel(found, sim) {
@@ -489,7 +503,7 @@ export class Hud {
     const key = JSON.stringify([models, caps.deskModel]);
     if (key === this.modelsKey) return;
     this.modelsKey = key;
-    const connected = models.makers.filter((m) => m.company !== 'claude' && m.id !== 'local' && m.ready);
+    const connected = models.makers.filter((m) => m.company !== 'claude' && m.company !== 'antigravity' && m.id !== 'local' && m.ready);
     $('models').replaceChildren(
       label('When managers hire, use', this.#modelMenu(caps.deskModel, async (deskModel) => { const ok = await this.run({ type: 'caps', deskModel }); if (ok) this.toast(`Managers now hire ${this.#modelName(deskModel)}.`); return ok; }, 'Model that managers hire')),
       ...(this.info.mode === 'sim' ? [] : connected.map((m) => el('button', { type: 'button', onclick: () => this.run({ type: 'disconnect', maker: m.id }) }, m.id === 'openai-plan' ? 'Sign out of ChatGPT' : `Disconnect ${m.name}${m.plan ? '' : ' API key'}`))));
