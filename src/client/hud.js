@@ -1,4 +1,5 @@
 import { canListen, canSpeak, createEars } from './voice.js';
+import { renderMarkdown } from './markdown.js';
 import { statusColor, statusLabel } from './status.js';
 
 const $ = (id) => document.getElementById(id);
@@ -6,7 +7,7 @@ const money = (n) => `$${n.toFixed(2)}`;
 const small = (n) => `$${n < 1 ? n.toFixed(2) : n}`;
 const recall = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 const remember = (key, value) => { try { localStorage.setItem(key, value); } catch { /* storage may be blocked */ } };
-const COMPANIES = { claude: 'Claude', openai: 'OpenAI', kimi: 'Kimi', local: 'This computer' };
+const COMPANIES = { claude: 'Claude', antigravity: 'Antigravity', openai: 'OpenAI', kimi: 'Kimi', local: 'This computer' };
 const EFFORTS = [['low', 'Quick'], ['medium', 'Normal'], ['high', 'Careful']];
 
 /** Small DOM helper. Text always goes in as text, never as markup. */
@@ -23,8 +24,8 @@ const CALL_STATUS = { listening: 'Listening', hearing: 'Listening', thinking: 'W
 const label = (text, field) => el('label', {}, text, field);
 
 export class Hud {
-  constructor({ send, onDrop, onView, onClose, onCall, onMute, onCutIn, onListen, onVoices, onSound, play }) {
-    Object.assign(this, { onCall, onMute, onCutIn, onListen, onVoices, onSound, play });
+  constructor({ send, onDrop, onView, onClose, onCall, onMute, onCutIn, onListen, onVoices, onSound, onSharp, play }) {
+    Object.assign(this, { onCall, onMute, onCutIn, onListen, onVoices, onSound, onSharp, play });
     this.sendCommand = send;
     this.onDrop = onDrop;
     this.onView = onView;
@@ -35,6 +36,8 @@ export class Hud {
     this.chatId = null;
     this.callId = null; // who the strip at the top is about
     this.drafts = new Map();
+    const savedWidth = Number(recall('agent-office-chat-width'));
+    if (savedWidth >= 320) this.#setChatWidth(savedWidth, false);
     this.#bar();
     for (const id of ['hire', 'monitor', 'welcome']) $(id).addEventListener('close', () => onClose());
   }
@@ -65,12 +68,17 @@ export class Hud {
       el('button', { type: 'button', onclick: () => this.openMonitor() }, el('kbd', {}, 'M'), 'Monitor'),
     );
     if (canSpeak) $('bar').append(el('button', { type: 'button', id: 'voices', onclick: () => this.onVoices() }, 'Voices on'));
-    $('bar').append(el('button', { type: 'button', id: 'sound', onclick: () => this.onSound() }, el('kbd', {}, 'N'), 'Sound on'));
+    $('bar').append(
+      el('button', { type: 'button', id: 'sound', onclick: () => this.onSound() }, el('kbd', {}, 'N'), 'Sound on'),
+      el('button', { type: 'button', id: 'sharp', onclick: () => this.onSharp?.() }, 'Quality: Auto'),
+    );
     $('voice-keys').hidden = !canListen;
     this.setHolding(null);
   }
 
   setSound(on) { $('sound').lastChild.textContent = on ? 'Sound on' : 'Sound off'; }
+
+  setSharp(locked) { if ($('sharp')) $('sharp').textContent = locked ? 'Quality: Sharp' : 'Quality: Auto'; }
 
   setVoices(on) { if (canSpeak) $('voices').textContent = on ? 'Voices on' : 'Voices off'; }
 
@@ -204,6 +212,7 @@ export class Hud {
       if (this.listening) mic.textContent = 'Listening, press to stop';
     };
     chat.replaceChildren(
+      this.#resizeHandle(),
       el('div', { id: 'who' }), el('div', { id: 'actions' }),
       el('div', { id: 'log', tabIndex: 0 }),
       el('form', { id: 'say', onsubmit: (e) => { e.preventDefault(); submit(); } }, text,
@@ -216,6 +225,70 @@ export class Hud {
     if (canListen) this.#callButton();
     this.#renderChat();
     text.focus();
+  }
+
+  #chatBounds() {
+    return { min: 320, max: Math.max(320, Math.min(960, innerWidth - 40)) };
+  }
+
+  #setChatWidth(px, save = true) {
+    const { min, max } = this.#chatBounds();
+    const width = Math.round(Math.min(max, Math.max(min, px)));
+    document.documentElement.style.setProperty('--chat-w', `${width}px`);
+    const handle = $('chat-resize');
+    if (handle) {
+      handle.setAttribute('aria-valuemax', String(max));
+      handle.setAttribute('aria-valuenow', String(width));
+    }
+    if (save) remember('agent-office-chat-width', String(width));
+    return width;
+  }
+
+  #resizeHandle() {
+    const { min, max } = this.#chatBounds();
+    const current = Math.round($('chat').getBoundingClientRect().width || Number(recall('agent-office-chat-width')) || 440);
+    const handle = el('div', {
+      id: 'chat-resize',
+      role: 'separator',
+      tabIndex: 0,
+      'aria-orientation': 'vertical',
+      'aria-label': 'Resize chat panel',
+      'aria-valuemin': String(min),
+      'aria-valuemax': String(max),
+      'aria-valuenow': String(current),
+      title: 'Drag to resize (double-click to reset)',
+    });
+    let dragging = false;
+    const stop = (e) => {
+      if (!dragging) return;
+      dragging = false;
+      delete $('chat').dataset.resizing;
+      if (e?.pointerId != null && handle.hasPointerCapture(e.pointerId)) handle.releasePointerCapture(e.pointerId);
+      this.#setChatWidth($('chat').getBoundingClientRect().width, true);
+    };
+    handle.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      dragging = true;
+      $('chat').dataset.resizing = '1';
+      handle.setPointerCapture(e.pointerId);
+    });
+    handle.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      this.#setChatWidth(innerWidth - e.clientX, false);
+    });
+    handle.addEventListener('pointerup', stop);
+    handle.addEventListener('pointercancel', stop);
+    handle.addEventListener('dblclick', () => this.#setChatWidth(440, true));
+    handle.addEventListener('keydown', (e) => {
+      const now = $('chat').getBoundingClientRect().width || 440;
+      const step = e.shiftKey ? 64 : 24;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); this.#setChatWidth(now + step, true); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); this.#setChatWidth(now - step, true); }
+      else if (e.key === 'Home') { e.preventDefault(); this.#setChatWidth(this.#chatBounds().max, true); }
+      else if (e.key === 'End') { e.preventDefault(); this.#setChatWidth(this.#chatBounds().min, true); }
+    });
+    return handle;
   }
 
   closeChat(notify = true) {
@@ -251,8 +324,12 @@ export class Hud {
     this.chatKey = key;
     const log = $('log');
     const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 60 || !log.childElementCount;
-    log.replaceChildren(...a.log.map((line) => el('p', { className: line.who === 'you' || line.who === 'office' ? line.who : '' }, ...(['you', 'office'].includes(line.who) ? [] : [el('b', {}, line.who)]), line.text)));
-    if (!a.log.length) log.append(el('p', { className: 'office' }, a.kind === 'manager' ? 'Give a brief, and this manager will hire desk agents for it.' : 'Nothing said yet.'));
+    log.replaceChildren(...a.log.map((line) => {
+      const system = line.who === 'you' || line.who === 'office';
+      return el('div', { className: `msg${system ? ` ${line.who}` : ''}` },
+        ...(system ? [line.text] : [el('b', {}, line.who), el('div', { className: 'md' }, renderMarkdown(line.text))]));
+    }));
+    if (!a.log.length) log.append(el('div', { className: 'msg office' }, a.kind === 'manager' ? 'Give a brief, and this manager will hire desk agents for it.' : 'Nothing said yet.'));
     if (atEnd) log.scrollTop = log.scrollHeight;
   }
 
@@ -342,7 +419,7 @@ export class Hud {
       if (both.length > 1) parts.push(el('div', { className: 'ways', role: 'group', 'aria-label': 'How to pay' }, ...both.map((m) => tab(!m.plan ? 'API key' : m.id === 'kimi-plan' ? 'My membership' : 'My ChatGPT plan', `way-${m.id}`, m.id === maker, () => show([m])))));
       if (maker === 'local') parts.push(this.#localPanel(mine, sim), ...mine.map(card));
       else if (now.ready) parts.push(...(now.plan ? [this.#planNote(now)] : []), ...mine.map(card));
-      else parts.push(now.id === 'openai-plan' ? this.#signInPanel(now) : this.#connectPanel(now), ...mine.map((m) => el('div', { className: 'card off' }, el('b', {}, m.name), el('span', {}, m.about), el('small', {}, price(m)))));
+      else parts.push(now.id === 'openai-plan' ? this.#signInPanel(now) : now.id === 'antigravity' ? this.#antigravityPanel(now) : this.#connectPanel(now), ...mine.map((m) => el('div', { className: 'card off' }, el('b', {}, m.name), el('span', {}, m.about), el('small', {}, price(m)))));
       cards.replaceChildren(...parts);
       const chosen = list.find((m) => m.id === picked);
       const ok = chosen && !chosen.problem && chosen.maker === maker;
@@ -380,7 +457,7 @@ export class Hud {
     job.focus();
   }
 
-  #usageLink(maker) { return el('a', { href: maker.usageUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Manage usage'); }
+  #usageLink(maker) { return maker.usageUrl ? el('a', { href: maker.usageUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Manage usage') : ''; }
 
   #planNote(maker) {
     return el('p', { className: 'plan-note' }, el('b', {}, `Using ${maker.name}`), maker.account && ` ${maker.account} `, ' ', this.#usageLink(maker));
@@ -431,6 +508,20 @@ export class Hud {
         : el('p', {}, 'You need an API key. ', link('Get one here'), `. ${maker.note}, separately from any chat subscription.`),
       el('div', { className: 'row nowrap' }, key, save), problem,
       el('p', { className: 'facts' }, `The key is kept in a file only you can read, on this computer. Files these agents open are sent to ${COMPANIES[maker.company]}.`));
+  }
+
+  #antigravityPanel() {
+    const check = el('button', { type: 'button' }, 'Check again');
+    check.onclick = async () => {
+      check.disabled = true;
+      check.textContent = 'Checking';
+      await this.run({ type: 'findAntigravity' });
+      check.disabled = false;
+      check.textContent = 'Check again';
+    };
+    return el('div', { className: 'connect' }, el('b', {}, 'Connect Antigravity'),
+      el('p', {}, 'Install the Antigravity CLI (agy) and sign in by running ', el('code', {}, 'agy'), ' in your terminal, then check again.'),
+      check);
   }
 
   #localPanel(found, sim) {
@@ -489,7 +580,7 @@ export class Hud {
     const key = JSON.stringify([models, caps.deskModel]);
     if (key === this.modelsKey) return;
     this.modelsKey = key;
-    const connected = models.makers.filter((m) => m.company !== 'claude' && m.id !== 'local' && m.ready);
+    const connected = models.makers.filter((m) => m.company !== 'claude' && m.company !== 'antigravity' && m.id !== 'local' && m.ready);
     $('models').replaceChildren(
       label('When managers hire, use', this.#modelMenu(caps.deskModel, async (deskModel) => { const ok = await this.run({ type: 'caps', deskModel }); if (ok) this.toast(`Managers now hire ${this.#modelName(deskModel)}.`); return ok; }, 'Model that managers hire')),
       ...(this.info.mode === 'sim' ? [] : connected.map((m) => el('button', { type: 'button', onclick: () => this.run({ type: 'disconnect', maker: m.id }) }, m.id === 'openai-plan' ? 'Sign out of ChatGPT' : `Disconnect ${m.name}${m.plan ? '' : ' API key'}`))));

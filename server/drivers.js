@@ -5,11 +5,15 @@ import { makerOf } from '../src/core/models.js';
 const THROUGH_CLAUDE = new Set(['claude', 'kimi-plan']);
 
 export class Drivers {
-  constructor({ claude, models }) { Object.assign(this, { claude, models }); }
+  constructor({ claude, models, agy = null }) { Object.assign(this, { claude, models, agy }); }
 
-  #for(agent) { return THROUGH_CLAUDE.has(makerOf(agent.model)) ? this.claude : this.models; }
+  #for(agent) {
+    const maker = makerOf(agent.model);
+    if (maker === 'antigravity' && this.agy) return this.agy;
+    return THROUGH_CLAUDE.has(maker) ? this.claude : this.models;
+  }
 
-  attach(office) { this.claude.attach(office); this.models.attach(office); }
+  attach(office) { this.claude.attach(office); this.models.attach(office); this.agy?.attach(office); }
   send(agent, ...rest) { return this.#for(agent).send(agent, ...rest); }
   interrupt(agent) { return this.#for(agent).interrupt(agent); }
   kill(agent) { return this.#for(agent).kill(agent); }
@@ -24,5 +28,5 @@ export class Drivers {
     await this.claude.dismiss(agent);
   }
 
-  async closeAll() { await Promise.all([this.claude.closeAll(), this.models.closeAll()]); }
+  async closeAll() { await Promise.all([this.claude.closeAll(), this.models.closeAll(), this.agy?.closeAll()]); }
 }

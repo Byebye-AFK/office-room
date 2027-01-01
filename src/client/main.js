@@ -72,6 +72,7 @@ const hud = new Hud({
   onListen: hush,
   onVoices: toggleVoices,
   onSound: toggleSound,
+  onSharp: toggleSharp,
   play: (name) => sound.play(name),
 });
 player.enabled = () => !hud.busy;
@@ -143,6 +144,16 @@ function playNews() {
 function toggleSound() {
   hud.setSound(sound.toggle());
   try { localStorage.setItem('agent-office-sound', sound.on ? 'on' : 'off'); } catch { /* not remembered */ }
+}
+
+let sharpLock = false;
+try { sharpLock = localStorage.getItem('agent-office-sharp') === 'on'; } catch { /* storage may be blocked */ }
+function toggleSharp() {
+  sharpLock = !sharpLock;
+  if (sharpLock) { sharpness = 1; slow = 0; }
+  resize();
+  hud.setSharp(sharpLock);
+  try { localStorage.setItem('agent-office-sharp', sharpLock ? 'on' : 'off'); } catch { /* not remembered */ }
 }
 
 // ---- voices ----------------------------------------------------------------------
@@ -513,17 +524,23 @@ function hearOffice(dt) {
 
 // ---- frame loop -------------------------------------------------------------------------
 
-// Draws fewer pixels on slower computers, so walking stays smooth.
+// Draws fewer pixels on slower computers, without dropping below 1:1 native resolution.
 let sharpness = 1;
 let slow = 0;
-function keepSmooth(ms) {
-  if (ms > 400 || document.hidden) return; // a pause, not a slow frame
-  slow = slow * 0.97 + (ms > 26 ? 0.03 : ms < 15 ? -0.004 : 0);
-  if (slow > 0.6 && sharpness > 0.5) { sharpness -= 0.125; slow = 0; resize(); }
+let startedAt = 0;
+function keepSmooth(ms, now) {
+  if (sharpLock || ms > 400 || document.hidden) return; // a pause, not a slow frame
+  if (!startedAt) startedAt = now;
+  if (now - startedAt < 2500) return; // ignore initial shader compilation and asset upload
+  const floor = 1 / Math.min(devicePixelRatio || 1, 2);
+  slow = Math.max(0, slow * 0.97 + (ms > 26 ? 0.03 : ms < 15 ? -0.004 : 0));
+  if (slow > 0.6 && sharpness > floor) { sharpness = Math.max(floor, sharpness - 0.125); slow = 0; resize(); }
+  else if (slow < 0.05 && sharpness < 1 && ms < 18) { sharpness = Math.min(1, sharpness + 0.125); slow = 0; resize(); }
 }
 
 function resize() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * sharpness);
+  const ratio = sharpLock ? 2 : Math.min(devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(Math.max(1, ratio * (sharpLock ? 1 : sharpness)));
   renderer.setSize(innerWidth, innerHeight, false);
   player.camera.aspect = innerWidth / innerHeight;
   player.camera.updateProjectionMatrix();
@@ -533,11 +550,12 @@ resize();
 hud.setHolding(null);
 hud.setVoices(voices);
 hud.setSound(sound.on);
+hud.setSharp(sharpLock);
 
 let previous = performance.now();
 renderer.setAnimationLoop((ms) => {
   const dt = Math.min(0.05, Math.max(0, (ms - previous) / 1000));
-  keepSmooth(ms - previous);
+  keepSmooth(ms - previous, ms);
   previous = ms;
   if (hud.busy) player.keys.clear();
   player.update(dt);

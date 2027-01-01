@@ -14,7 +14,7 @@ import { Store } from './store.js';
 const fail = (message) => { console.error(`\n${message}\n`); process.exit(1); };
 
 const { values: args } = parseArgs({
-  options: { project: { type: 'string' }, sim: { type: 'boolean', default: false }, port: { type: 'string', default: '4600' }, open: { type: 'boolean', default: false } },
+  options: { project: { type: 'string' }, sim: { type: 'boolean', default: false }, antigravity: { type: 'boolean', default: false }, port: { type: 'string', default: '4600' }, open: { type: 'boolean', default: false } },
 });
 if (!args.sim && !args.project) {
   fail('Tell the office which project to work on:\n  npm start -- --project /path/to/your/project\n\nOr try it with simulated agents:\n  npm run demo');
@@ -40,8 +40,8 @@ if (args.sim) {
   const project = realpathSync(path);
   const dataDir = join(home, `${basename(project)}-${createHash('sha256').update(project).digest('hex').slice(0, 8)}`);
   openStore(dataDir);
-  const [{ ClaudeDriver }, { Worktrees }, { ModelDriver }, { Providers }, { Drivers }] = await Promise.all(
-    ['claude-driver', 'git', 'model-driver', 'providers', 'drivers'].map((name) => import(`./${name}.js`)),
+  const [{ ClaudeDriver }, { AgyDriver }, { Worktrees }, { ModelDriver }, { Providers }, { Drivers }] = await Promise.all(
+    ['claude-driver', 'agy-driver', 'git', 'model-driver', 'providers', 'drivers'].map((name) => import(`./${name}.js`)),
   );
   const worktrees = new Worktrees({ project, dataDir });
   const warning = await worktrees.init().catch((error) => fail(error.message));
@@ -50,10 +50,14 @@ if (args.sim) {
   const notes = join(worktrees.project, 'CLAUDE.md');
   const projectNotes = existsSync(notes) ? `Project instructions from CLAUDE.md:\n\n${readFileSync(notes, 'utf8')}` : '';
   settings = models = new Providers({ file: join(home, 'keys.json') });
-  await models.findLocal();
+  await Promise.all([models.findLocal(), models.checkAntigravity()]);
+  if (args.antigravity && !models.agyReady) fail('Antigravity CLI (agy) was not found. Install it and sign in first.');
   models.refreshPlan();
+  models.refreshAntigravity();
   const claude = new ClaudeDriver({ worktrees, projectNotes, setupFor: (id) => models.throughClaude(id) });
-  driver = new Drivers({ claude, models: new ModelDriver({ providers: models, folderFor: (agent) => claude.folderFor(agent), dataDir, projectNotes }) });
+  const folderFor = (agent) => claude.folderFor(agent);
+  const agy = new AgyDriver({ folderFor, models, projectNotes });
+  driver = new Drivers({ claude, models: new ModelDriver({ providers: models, folderFor, dataDir, projectNotes }), agy });
 }
 
 const key = randomBytes(18).toString('base64url');
@@ -71,6 +75,7 @@ try { saved = store.load(); } catch (error) { fail(error.message); }
 office = new Office({
   driver,
   models,
+  config: args.antigravity ? { managerModel: 'antigravity/gemini-helium', deskModel: 'antigravity/gemini-4-hydrogen' } : {},
   saved,
   onChange: () => { app.stateChanged(); store.saveSoon(() => office.serialize()); },
   onToast: app.toast,

@@ -1,8 +1,14 @@
+import { execFile } from 'node:child_process';
 import { chmodSync, closeSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { promisify } from 'node:util';
 import { Catalogue, MAKERS, makerOf } from '../src/core/models.js';
 import { ChatGPT } from './chatgpt.js';
 import { chat, ollama, planResponses, post, responses } from './wire.js';
+
+const exec = promisify(execFile);
+const EFFORT_SUFFIX = /-(low|medium|high|xhigh|max)$/i;
+const EFFORT_LABEL = /\s+\((Low|Medium|High|XHigh|Extra|Max)\)$/i;
 
 const MIN_ROOM = 16_000; // tokens; less can't hold a job and the files it needs
 const CLOUD_ROOM = 200_000;
@@ -15,10 +21,12 @@ const KEYED = new Set(['openai', 'kimi', 'kimi-plan']);
  * they belong to, and never go back to the page.
  */
 export class Providers extends Catalogue {
-  constructor({ file, urls = {}, signIn = {}, localContext = Number(process.env.OFFICE_LOCAL_CONTEXT) || 32_768 }) {
+  constructor({ file, urls = {}, signIn = {}, agyBin = 'agy', localContext = Number(process.env.OFFICE_LOCAL_CONTEXT) || 32_768 }) {
     super();
     this.file = file;
+    this.agyBin = agyBin;
     this.localContext = localContext;
+    this.agyReady = false;
     this.urls = { openai: 'https://api.openai.com/v1', kimi: 'https://api.moonshot.ai/v1', ollama: 'http://127.0.0.1:11434', lmstudio: 'http://127.0.0.1:1234', kimiPlan: ['https://api.kimi.ai/coding', 'https://api.kimi.com/coding'], ...urls };
     this.onChange = () => {}; // called with something to tell the player, or nothing
     this.keys = {};
@@ -64,7 +72,7 @@ export class Providers extends Catalogue {
 
   #note() {
     const plan = this.keys['openai-plan'];
-    this.connected = { claude: true, openai: Boolean(this.keys.openai), kimi: Boolean(this.keys.kimi), 'openai-plan': Boolean(plan?.refresh), 'kimi-plan': Boolean(this.keys['kimi-plan']) };
+    this.connected = { claude: true, antigravity: this.agyReady, openai: Boolean(this.keys.openai), kimi: Boolean(this.keys.kimi), 'openai-plan': Boolean(plan?.refresh), 'kimi-plan': Boolean(this.keys['kimi-plan']) };
     this.planModels = (plan?.refresh && plan.models) || null;
   }
 
@@ -89,6 +97,7 @@ export class Providers extends Catalogue {
       case 'welcomed': await this.#change((keys) => { if (keys['openai-plan']) keys['openai-plan'].welcomed = true; }); return;
       case 'signIn': return this.chatgpt.start({ fresh: cmd.fresh === true });
       case 'findLocal': return this.findLocal();
+      case 'findAntigravity': return this.findAntigravity();
       default: throw new Error('Unknown command.');
     }
   }
@@ -116,6 +125,39 @@ export class Providers extends Catalogue {
   /** Looks up what the ChatGPT plan includes now, in the background. */
   refreshPlan() {
     if (this.chatgpt.ready) this.chatgpt.findModels().then(() => this.onChange(), () => {});
+  }
+
+  /** Fast check for whether the Antigravity CLI (`agy`) is installed. */
+  async checkAntigravity() {
+    try {
+      await exec(this.agyBin, ['--version'], { timeout: 3000 });
+      this.agyReady = true;
+    } catch {
+      this.agyReady = false;
+    }
+    this.#note();
+    return this.agyReady;
+  }
+
+  /** Queries `agy models` for the models available to the signed-in Antigravity account. */
+  async findAntigravity() {
+    try {
+      const { stdout } = await exec(this.agyBin, ['models'], { timeout: 15_000 });
+      const models = parseAgyModels(stdout);
+      this.agyReady = true;
+      if (models.length) this.agyModels = models;
+      this.#note();
+      return models.length;
+    } catch (error) {
+      if (error.code === 'ENOENT') this.agyReady = false;
+      this.#note();
+      return 0;
+    }
+  }
+
+  /** Looks up Antigravity models in the background so start-up stays instant. */
+  refreshAntigravity() {
+    if (this.agyReady) this.findAntigravity().then(() => this.onChange(), () => {});
   }
 
   /** How to start Claude Code for an agent whose model isn't Claude, or null. */
@@ -225,4 +267,17 @@ export class Providers extends Catalogue {
     if (!error.status && /^E[A-Z_]+$/.test(error.code)) return `Couldn't reach ${company}. Check the internet connection, then press Continue work.`;
     return `${company}: ${error.message}`;
   }
+}
+
+export function parseAgyModels(stdout) {
+  const seen = new Map();
+  for (const raw of String(stdout ?? '').split(/\r?\n/)) {
+    const line = raw.replace(/\r/g, '').trim();
+    const match = line.match(/^([a-z0-9][a-z0-9.-]*)\s{2,}(.+)$/i);
+    if (!match) continue;
+    const slug = match[1].replace(EFFORT_SUFFIX, '');
+    const name = match[2].trim().replace(EFFORT_LABEL, '');
+    if (!seen.has(slug)) seen.set(slug, { slug, name });
+  }
+  return [...seen.values()];
 }
