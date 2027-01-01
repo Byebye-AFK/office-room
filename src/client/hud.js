@@ -24,8 +24,8 @@ const CALL_STATUS = { listening: 'Listening', hearing: 'Listening', thinking: 'W
 const label = (text, field) => el('label', {}, text, field);
 
 export class Hud {
-  constructor({ send, onDrop, onView, onClose, onCall, onMute, onCutIn, onListen, onVoices, onSound, play }) {
-    Object.assign(this, { onCall, onMute, onCutIn, onListen, onVoices, onSound, play });
+  constructor({ send, onDrop, onView, onClose, onCall, onMute, onCutIn, onListen, onVoices, onSound, onSharp, play }) {
+    Object.assign(this, { onCall, onMute, onCutIn, onListen, onVoices, onSound, onSharp, play });
     this.sendCommand = send;
     this.onDrop = onDrop;
     this.onView = onView;
@@ -68,12 +68,17 @@ export class Hud {
       el('button', { type: 'button', onclick: () => this.openMonitor() }, el('kbd', {}, 'M'), 'Monitor'),
     );
     if (canSpeak) $('bar').append(el('button', { type: 'button', id: 'voices', onclick: () => this.onVoices() }, 'Voices on'));
-    $('bar').append(el('button', { type: 'button', id: 'sound', onclick: () => this.onSound() }, el('kbd', {}, 'N'), 'Sound on'));
+    $('bar').append(
+      el('button', { type: 'button', id: 'sound', onclick: () => this.onSound() }, el('kbd', {}, 'N'), 'Sound on'),
+      el('button', { type: 'button', id: 'sharp', onclick: () => this.onSharp?.() }, 'Quality: Auto'),
+    );
     $('voice-keys').hidden = !canListen;
     this.setHolding(null);
   }
 
   setSound(on) { $('sound').lastChild.textContent = on ? 'Sound on' : 'Sound off'; }
+
+  setSharp(locked) { if ($('sharp')) $('sharp').textContent = locked ? 'Quality: Sharp' : 'Quality: Auto'; }
 
   setVoices(on) { if (canSpeak) $('voices').textContent = on ? 'Voices on' : 'Voices off'; }
 
