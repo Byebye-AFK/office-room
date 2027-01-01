@@ -1,4 +1,5 @@
 import { canListen, canSpeak, createEars } from './voice.js';
+import { renderMarkdown } from './markdown.js';
 import { statusColor, statusLabel } from './status.js';
 
 const $ = (id) => document.getElementById(id);
@@ -251,8 +252,12 @@ export class Hud {
     this.chatKey = key;
     const log = $('log');
     const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 60 || !log.childElementCount;
-    log.replaceChildren(...a.log.map((line) => el('p', { className: line.who === 'you' || line.who === 'office' ? line.who : '' }, ...(['you', 'office'].includes(line.who) ? [] : [el('b', {}, line.who)]), line.text)));
-    if (!a.log.length) log.append(el('p', { className: 'office' }, a.kind === 'manager' ? 'Give a brief, and this manager will hire desk agents for it.' : 'Nothing said yet.'));
+    log.replaceChildren(...a.log.map((line) => {
+      const system = line.who === 'you' || line.who === 'office';
+      return el('div', { className: `msg${system ? ` ${line.who}` : ''}` },
+        ...(system ? [line.text] : [el('b', {}, line.who), el('div', { className: 'md' }, renderMarkdown(line.text))]));
+    }));
+    if (!a.log.length) log.append(el('div', { className: 'msg office' }, a.kind === 'manager' ? 'Give a brief, and this manager will hire desk agents for it.' : 'Nothing said yet.'));
     if (atEnd) log.scrollTop = log.scrollHeight;
   }
 
