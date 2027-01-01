@@ -36,6 +36,8 @@ export class Hud {
     this.chatId = null;
     this.callId = null; // who the strip at the top is about
     this.drafts = new Map();
+    const savedWidth = Number(recall('agent-office-chat-width'));
+    if (savedWidth >= 320) this.#setChatWidth(savedWidth, false);
     this.#bar();
     for (const id of ['hire', 'monitor', 'welcome']) $(id).addEventListener('close', () => onClose());
   }
@@ -205,6 +207,7 @@ export class Hud {
       if (this.listening) mic.textContent = 'Listening, press to stop';
     };
     chat.replaceChildren(
+      this.#resizeHandle(),
       el('div', { id: 'who' }), el('div', { id: 'actions' }),
       el('div', { id: 'log', tabIndex: 0 }),
       el('form', { id: 'say', onsubmit: (e) => { e.preventDefault(); submit(); } }, text,
@@ -217,6 +220,70 @@ export class Hud {
     if (canListen) this.#callButton();
     this.#renderChat();
     text.focus();
+  }
+
+  #chatBounds() {
+    return { min: 320, max: Math.max(320, Math.min(960, innerWidth - 40)) };
+  }
+
+  #setChatWidth(px, save = true) {
+    const { min, max } = this.#chatBounds();
+    const width = Math.round(Math.min(max, Math.max(min, px)));
+    document.documentElement.style.setProperty('--chat-w', `${width}px`);
+    const handle = $('chat-resize');
+    if (handle) {
+      handle.setAttribute('aria-valuemax', String(max));
+      handle.setAttribute('aria-valuenow', String(width));
+    }
+    if (save) remember('agent-office-chat-width', String(width));
+    return width;
+  }
+
+  #resizeHandle() {
+    const { min, max } = this.#chatBounds();
+    const current = Math.round($('chat').getBoundingClientRect().width || Number(recall('agent-office-chat-width')) || 440);
+    const handle = el('div', {
+      id: 'chat-resize',
+      role: 'separator',
+      tabIndex: 0,
+      'aria-orientation': 'vertical',
+      'aria-label': 'Resize chat panel',
+      'aria-valuemin': String(min),
+      'aria-valuemax': String(max),
+      'aria-valuenow': String(current),
+      title: 'Drag to resize (double-click to reset)',
+    });
+    let dragging = false;
+    const stop = (e) => {
+      if (!dragging) return;
+      dragging = false;
+      delete $('chat').dataset.resizing;
+      if (e?.pointerId != null && handle.hasPointerCapture(e.pointerId)) handle.releasePointerCapture(e.pointerId);
+      this.#setChatWidth($('chat').getBoundingClientRect().width, true);
+    };
+    handle.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      dragging = true;
+      $('chat').dataset.resizing = '1';
+      handle.setPointerCapture(e.pointerId);
+    });
+    handle.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      this.#setChatWidth(innerWidth - e.clientX, false);
+    });
+    handle.addEventListener('pointerup', stop);
+    handle.addEventListener('pointercancel', stop);
+    handle.addEventListener('dblclick', () => this.#setChatWidth(440, true));
+    handle.addEventListener('keydown', (e) => {
+      const now = $('chat').getBoundingClientRect().width || 440;
+      const step = e.shiftKey ? 64 : 24;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); this.#setChatWidth(now + step, true); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); this.#setChatWidth(now - step, true); }
+      else if (e.key === 'Home') { e.preventDefault(); this.#setChatWidth(this.#chatBounds().max, true); }
+      else if (e.key === 'End') { e.preventDefault(); this.#setChatWidth(this.#chatBounds().min, true); }
+    });
+    return handle;
   }
 
   closeChat(notify = true) {
